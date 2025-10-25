@@ -1,0 +1,147 @@
+function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var data = JSON.parse(e.postData.contents);
+
+    // Get sheet name from request, fallback to class-based naming
+    var sheetName = data.sheetName || `Class_${data.class}_Registrations`;
+
+    // Get or create the sheet
+    var sheet = ss.getSheetByName(sheetName);
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+    }
+
+    // Set up headers based on class (only on first submission)
+    if (sheet.getLastRow() === 0) {
+      var headers = getHeadersForClass(data.class);
+      sheet.appendRow(headers);
+    }
+
+    // Create row data based on the class
+    var row = createRowData(data);
+
+    sheet.appendRow(row);
+
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        result: 'success',
+        row: sheet.getLastRow(),
+        sheet: sheetName
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        result: 'error',
+        error: error.toString()
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+// Get appropriate headers based on class
+function getHeadersForClass(className) {
+  var baseHeaders = [
+    "Timestamp",
+    "Student Name",
+    "Date of Birth",
+    "Gender",
+    "House Name",
+    "Place",
+    "Total Marks Half Yearly",
+    "Secular Class"
+  ];
+
+  switch(className) {
+    case 'X':
+      // Class X: base fields + status + optional previous exam fields + contact
+      return baseHeaders.concat([
+        "Status",
+        "Previous Exam Register Number",
+        "Previous Exam Year",
+        "Email",
+        "Mobile Number"
+      ]);
+
+    case 'XI':
+      // Class XI: base fields + Class X details + contact (no status)
+      return baseHeaders.concat([
+        "Registration Number Class X",
+        "Year Passing Class X",
+        "Email",
+        "Mobile Number"
+      ]);
+
+    case 'XII':
+      // Class XII: base fields + Class X details + Class XI details + contact
+      return baseHeaders.concat([
+        "Registration Number Class X",
+        "Year Passing Class X",
+        "Registration Number Class XI",
+        "Year Appearing Class XI",
+        "Email",
+        "Mobile Number"
+      ]);
+
+    default:
+      return baseHeaders;
+  }
+}
+
+// Create row data based on the submitted data
+function createRowData(data) {
+  var row = [
+    new Date(),
+    data.studentName || '',
+    data.dob || '',
+    data.gender || '',
+    data.houseName || '',
+    data.place || '',
+    data.totalMarksHalfYearly || '',
+    data.secularClass || ''
+  ];
+
+  // Add class-specific fields
+  switch(data.class) {
+    case 'X':
+      row = row.concat([
+        data.status || '',
+        data.previousExamRegisterNumber || '',
+        data.previousExamYear || '',
+        data.email || '',
+        data.mobileNumber || ''
+      ]);
+      break;
+
+    case 'XI':
+      row = row.concat([
+        data.regNoClassX || '',
+        data.yearPassingClassX || '',
+        data.email || '',
+        data.mobileNumber || ''
+      ]);
+      break;
+
+    case 'XII':
+      row = row.concat([
+        data.regNoClassX || '',
+        data.yearPassingClassX || '',
+        data.regNoClassXI || '',
+        data.yearAppearingClassXI || '',
+        data.email || '',
+        data.mobileNumber || ''
+      ]);
+      break;
+
+    default:
+      // Fallback for any other class
+      row = row.concat([
+        data.email || '',
+        data.mobileNumber || ''
+      ]);
+  }
+
+  return row;
+}
